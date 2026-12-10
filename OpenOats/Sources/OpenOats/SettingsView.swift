@@ -67,6 +67,7 @@ struct GeneralTab: View {
                     .foregroundStyle(.secondary)
             }
             if GoogleOAuthClient.configured { GoogleSection(model: model) }
+            SolahSection(model: model)
             Section {
                 TextEditor(text: $model.vocabulary).font(.body).frame(height: 110)
             } header: { Text("Vocabulary") } footer: {
@@ -116,6 +117,29 @@ struct GoogleSection: View {
         } header: { Text("Google account") } footer: {
             Text("Optional. Event titles come from your primary Google Calendar when a recording stops. Each finished Meeting "
                 + "file, and its audio if kept, is copied to a Drive folder OpenOats creates; OpenOats can't see your other files.")
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Fork addition: Meetings sent to Butler on solah, filed into ILM and reviewed in Discord.
+struct SolahSection: View {
+    @ObservedObject var model: SettingsModel
+
+    var body: some View {
+        Section {
+            Toggle("Send Meetings to solah", isOn: $model.settings.solah.enabled)
+            if model.settings.solah.enabled {
+                TextField("Butler address", text: $model.settings.solah.address)
+                LabeledContent("Token") { KeyField(key: model.solahToken).frame(maxWidth: 240) }
+                Toggle("File into ILM Meetings", isOn: $model.settings.solah.fileToILM)
+                Toggle("Review action items in Discord", isOn: $model.settings.solah.reviewActions)
+                LabeledContent(model.solahTest ?? model.solahProblem ?? "") { Button("Test", action: model.testSolah) }
+            }
+        } header: { Text("solah") } footer: {
+            Text("Each finished Meeting goes to Butler over the tailnet. Filing puts it in ILM › BRAIN › Meetings, in the folder "
+                + "meeting-sync would pick. Review posts a card where you choose which action items go to the tracker, and whether "
+                + "to draft a follow-up email and add a note to the CRM. Nothing is sent to anyone without you.")
                 .foregroundStyle(.secondary)
         }
     }

@@ -18,6 +18,7 @@ final class SettingsModel: ObservableObject {
             if settings.transcription != oldValue.transcription { transcriptionTest = nil }
             if settings.askToRecordCalls != oldValue.askToRecordCalls { AppModel.shared.watchCalls() }
             if settings.google.copiesToDrive, !oldValue.google.copiesToDrive { AppModel.shared.syncDrive() }
+            if settings.solah != oldValue.solah { solahTest = nil }
         }
     }
     @Published var hotkey = Hotkey.saved { didSet { Hotkey.saved = hotkey } }
@@ -35,6 +36,9 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var googleProblem: String?
     /// Why the last Drive copy failed; cleared by the next one that succeeds.
     @Published var driveProblem: String?
+    /// Why the last send to solah failed; cleared by the next one that succeeds (fork addition).
+    @Published var solahProblem: String?
+    @Published private(set) var solahTest: String?
     private var monitor: Any?
 
     /// Parakeet's languages plus common Whisper ones; "" = the system language.
@@ -46,6 +50,24 @@ final class SettingsModel: ObservableObject {
         let settings = store.load()
         self.settings = settings
         vocabulary = settings.vocabulary.joined(separator: "\n")
+    }
+
+    /// Butler's token for OpenOats, in the Keychain.
+    var solahToken: Binding<String> {
+        Binding { self.store.secrets.secret(SolahSettings.tokenAccount) ?? "" }
+            set: { self.store.secrets.setSecret($0.trimmingCharacters(in: .whitespacesAndNewlines), SolahSettings.tokenAccount); self.solahTest = nil }
+    }
+
+    func testSolah() {
+        solahTest = "Testing…"
+        let client = SolahClient(settings: settings.solah, token: store.secrets.secret(SolahSettings.tokenAccount) ?? "")
+        Task {
+            do {
+                try await client.ping()
+                solahTest = "Connected to Butler."
+                AppModel.shared.syncSolah()
+            } catch { solahTest = error.localizedDescription }
+        }
     }
 
     static func languageName(_ code: String) -> String { Locale.current.localizedString(forLanguageCode: code) ?? code }
