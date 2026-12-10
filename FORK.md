@@ -19,7 +19,7 @@ Both steps are switches in **Settings › General › solah**.
 ## Setup on the Mac
 
 1. Install Xcode 26, then run `git clone https://github.com/burhvn/OpenOats ~/Projects/oats && cd ~/Projects/oats && git checkout solah-integration`.
-2. Run `SKIP_SIGN=1 ./scripts/build_swift_app.sh`. It builds and installs to /Applications. This fork switches off automatic update checks (`SUEnableAutomaticChecks` in Info.plist). Upstream's updater would install the upstream app over this build, so don't use "Check for Updates"; rebuild from this repo instead.
+2. In Xcode › Settings › Accounts, sign in with your Apple ID (this gives you a free "Apple Development" certificate). Then run `./scripts/build_swift_app.sh`. It finds the certificate, signs the app and installs it to /Applications. With a stable signature, macOS keeps the microphone, system-audio and Keychain permissions between rebuilds; `SKIP_SIGN=1` works too, but expect the permission prompts again after each rebuild. This fork switches off automatic update checks (`SUEnableAutomaticChecks` in Info.plist). Upstream's updater would install the upstream app over this build, so don't use "Check for Updates"; rebuild from this repo instead.
 3. Settings › AI › Notes: pick **Ollama** (the Mac's own, `http://localhost:11434`) and a model such as `qwen3.6:35b`.
 4. Settings › General › solah: turn it on. The address is `https://solah.tailc6220f.ts.net/ea`. Paste the token from `OATS_TOKEN` in `~/Projects/executive-assistant/.env` on solah, then press **Test**.
 
