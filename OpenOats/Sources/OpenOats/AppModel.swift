@@ -37,6 +37,8 @@ final class AppModel: ObservableObject {
     private var stoppedForSleep = false
     /// The latest Drive pass; the next one waits for it, so no file is uploaded twice.
     private var driveSync: Task<Void, Never>?
+    /// The latest solah pass (fork addition); the next one waits for it, so no Meeting is sent twice at once.
+    private var solahSync: Task<Void, Never>?
 
     var onboarded: Bool {
         get { settings.consentAcknowledged }
@@ -56,6 +58,7 @@ final class AppModel: ObservableObject {
             refreshQueue()
         }
         syncDrive()
+        syncSolah()
         watchCalls()
         watchSleep()
     }
@@ -217,6 +220,35 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Fork addition: sends finished Meetings to Butler on solah (ILM filing and the action-item review card).
+    func syncSolah() {
+        let previous = solahSync
+        solahSync = Task {
+            await previous?.value
+            await sendToSolah()
+        }
+    }
+
+    private func sendToSolah() async {
+        let solah = settings.load().solah
+        guard solah.enabled, let token = settings.secrets.secret(SolahSettings.tokenAccount), !token.isEmpty else { return }
+        let pending = store.list().filter { !$0.isBusy }.compactMap { folder in folder.solahPending().map { (folder, $0) } }
+        guard !pending.isEmpty else { return }
+        let client = SolahClient(settings: solah, token: token)
+        do {
+            for (folder, item) in pending {
+                let markdown = try String(contentsOf: item.file, encoding: .utf8)
+                _ = try await client.send(markdown: markdown)
+                try? folder.recordSolahSend(hash: item.hash) // fails only if the Meeting was deleted meanwhile
+            }
+            SettingsModel.shared.solahProblem = nil
+        } catch {
+            // One notification per run of failures (the Mac off the tailnet, Butler down); Settings shows the latest.
+            if SettingsModel.shared.solahProblem == nil { Notifier.post("Couldn't send to solah", error.localizedDescription) }
+            SettingsModel.shared.solahProblem = error.localizedDescription
+        }
+    }
+
     /// Queues a Meeting (after Stop, Retry, re-process, import).
     func enqueue(_ folder: MeetingFolder) {
         Task {
@@ -328,6 +360,8 @@ final class AppModel: ObservableObject {
             Notifier.post("Meeting file ready", name, meeting: folder.id)
             if settings.load().google.copiesToDrive { _ = try? folder.updateStatus { $0.drive = $0.drive ?? DriveCopy() } }
             syncDrive()
+            if settings.load().solah.enabled { _ = try? folder.updateStatus { $0.solah = $0.solah ?? SolahCopy() } }
+            syncSolah()
         case .needsAttention: Notifier.post("A Meeting needs attention", status?.lastError ?? "", meeting: folder.id)
         case .processing where !folder.isBusy: fail(folder, "Processing stopped unexpectedly.")
         default: break // deleted, or another OpenOats (the CLI) is processing it

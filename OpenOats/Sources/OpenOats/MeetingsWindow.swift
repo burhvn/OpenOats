@@ -138,6 +138,7 @@ struct MeetingsWindow: View {
                     perform {
                         try model.store.rename(entry, to: title)
                         model.syncDrive() // the Drive copy takes the new name
+                        model.syncSolah() // and so does the note in ILM, unless it was edited there
                     }
                 },
                 retry: { retry(entry) }, stop: { model.stop() }

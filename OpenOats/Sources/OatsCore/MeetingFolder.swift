@@ -24,6 +24,8 @@ public struct MeetingStatus: Codable, Sendable, Equatable {
     public var title: String?
     /// Set when the Meeting finished with "Copy Meetings to Google Drive" on; nil means it isn't copied.
     public var drive: DriveCopy?
+    /// Set when the Meeting finished with "Send Meetings to solah" on; nil means it isn't sent (fork addition).
+    public var solah: SolahCopy?
 
     public init(state: State, startedAt: Date, language: String? = nil) {
         self.state = state

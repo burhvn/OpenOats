@@ -19,6 +19,8 @@ public struct Settings: Codable, Sendable, Equatable {
     /// Name Meetings after the calendar event they happened in. nil until the user chooses, so the app can offer it once.
     public var titleFromCalendar: Bool?
     public var google = GoogleSettings()
+    /// Fork addition: Meetings sent to Butler on solah (ILM filing, action-item review).
+    public var solah = SolahSettings()
 
     public init() {}
 
@@ -36,6 +38,7 @@ public struct Settings: Codable, Sendable, Equatable {
         ignoredCallApps = try c.decodeIfPresent([String].self, forKey: .ignoredCallApps) ?? []
         titleFromCalendar = try c.decodeIfPresent(Bool.self, forKey: .titleFromCalendar)
         google = try c.decodeIfPresent(GoogleSettings.self, forKey: .google) ?? d.google
+        solah = try c.decodeIfPresent(SolahSettings.self, forKey: .solah) ?? d.solah
     }
 
     /// The language a new Meeting is recorded in.
