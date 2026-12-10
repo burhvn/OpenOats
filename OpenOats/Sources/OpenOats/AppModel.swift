@@ -235,18 +235,21 @@ final class AppModel: ObservableObject {
         let pending = store.list().filter { !$0.isBusy }.compactMap { folder in folder.solahPending().map { (folder, $0) } }
         guard !pending.isEmpty else { return }
         let client = SolahClient(settings: solah, token: token)
-        do {
-            for (folder, item) in pending {
+        // Each Meeting on its own, so one Butler refuses doesn't hold back the rest.
+        var problem: String?
+        for (folder, item) in pending {
+            do {
                 let markdown = try String(contentsOf: item.file, encoding: .utf8)
                 _ = try await client.send(markdown: markdown)
                 try? folder.recordSolahSend(hash: item.hash) // fails only if the Meeting was deleted meanwhile
+            } catch {
+                problem = error.localizedDescription
+                if (error as? URLError) != nil { break } // off the tailnet: the rest would fail the same way
             }
-            SettingsModel.shared.solahProblem = nil
-        } catch {
-            // One notification per run of failures (the Mac off the tailnet, Butler down); Settings shows the latest.
-            if SettingsModel.shared.solahProblem == nil { Notifier.post("Couldn't send to solah", error.localizedDescription) }
-            SettingsModel.shared.solahProblem = error.localizedDescription
         }
+        // One notification per run of failures (the Mac off the tailnet, Butler down); Settings shows the latest.
+        if let problem, SettingsModel.shared.solahProblem == nil { Notifier.post("Couldn't send to solah", problem) }
+        SettingsModel.shared.solahProblem = problem
     }
 
     /// Queues a Meeting (after Stop, Retry, re-process, import).
